@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dyqani · CD, Bluetooth, USB, SD, Çanta</title>
+  <!-- Firebase SDK (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js"></script>
+  <!-- EmailJS -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    /* ---------- GLOBAL STYLES ---------- */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f4f7fc;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    #app {
+      max-width: 1400px;
+      width: 100%;
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      padding: 30px;
+    }
+    h1, h2, h3 { color: #0a3d62; margin-bottom: 15px; }
+    button {
+      background: #0a3d62;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 40px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.2s;
+      margin: 5px;
+    }
+    button:hover { background: #3a5e7a; }
+    input, select, textarea {
+      padding: 12px;
+      border: 1px solid #dcdde1;
+      border-radius: 20px;
+      font-size: 16px;
+      width: 100%;
+      margin-bottom: 15px;
+    }
+    .row { display: flex; gap: 30px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 300px; }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+      border: 1px solid #e1e8ef;
+    }
+    .hidden { display: none !important; }
+    .badge {
+      background: #e67e22;
+      color: white;
+      padding: 5px 15px;
+      border-radius: 30px;
+      font-size: 14px;
+    }
+    /* login */
+    #login-section {
+      max-width: 400px;
+      margin: 50px auto;
+      text-align: center;
+    }
+    #user-role { margin-bottom: 20px; }
+    /* cart items */
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .total-row { font-weight: bold; margin-top: 15px; font-size: 1.3em; }
+    /* product grid */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px,1fr));
+      gap: 15px;
+      margin-top: 15px;
+    }
+    .product-card {
+      background: white;
+      border: 1px solid #e1e8ef;
+      border-radius: 16px;
+      padding: 15px;
+      text-align: center;
+    }
+    .product-card img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .print-section { visibility: hidden; height: 0; }
+    @media print {
+      .print-section { visibility: visible; height: auto; position: absolute; top: 0; left: 0; width: 100%; }
+      body * { visibility: hidden; }
+      .print-section, .print-section * { visibility: visible; }
+    }
+    /* shift summary sidebar */
+    #shift-sidebar {
+      position: fixed;
+      right: 20px;
+      top: 100px;
+      width: 280px;
+      background: #2c3e50;
+      color: white;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    #shift-sidebar h4 { color: #f1c40f; }
+    #shift-sidebar ul { list-style: none; padding-left: 0; }
+    #shift-sidebar li { padding: 5px 0; border-bottom: 1px solid #405b6d; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ========== LOGIN SECTION ========== -->
+    <div id="login-section">
+      <h1><i class="fas fa-store"></i> Menaxhimi i Dyqanit</h1>
+      <div class="card">
+        <h3>Kyçu si:</h3>
+        <select id="user-role" class="form-control">
+          <option value="worker1">Punëtori 1</option>
+          <option value="worker2">Punëtori 2</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button id="login-btn"><i class="fas fa-sign-in-alt"></i> Kyçu</button>
+        <p style="margin-top:15px; color:#7f8c8d;">*Për demo, pa fjalëkalim – thjesht zgjidh rolin</p>
+      </div>
+    </div>
+
+    <!-- ========== MAIN APP (HIDDEN UNTIL LOGIN) ========== -->
+    <div id="main-app" class="hidden">
+      <!-- Header me user dhe shift -->
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2><span id="welcome-user"></span> <span id="user-role-badge" class="badge"></span></h2>
+        <div>
+          <button id="end-shift-btn"><i class="fas fa-clock"></i> Përfundo Ndërrimin</button>
+          <button id="logout-btn"><i class="fas fa-sign-out-alt"></i> Dil</button>
+        </div>
+      </div>
+      <hr style="margin:20px 0;">
+
+      <!-- Paneli për Admin: Shtimi i produkteve -->
+      <div id="admin-panel" class="card hidden">
+        <h3><i class="fas fa-plus-circle"></i> Shto Produkt të Ri</h3>
+        <div class="row">
+          <div class="col">
+            <input type="text" id="prod-name" placeholder="Emri i produktit" />
+            <select id="prod-category">
+              <option value="CD">CD</option>
+              <option value="Bluetooth">Bluetooth</option>
+              <option value="USB">USB</option>
+              <option value="SD">SD Card</option>
+              <option value="Qante">Çantë Meshkujsh</option>
+            </select>
+            <input type="number" id="prod-price" placeholder="Çmimi (€)" step="0.01" />
+          </div>
+          <div class="col">
+            <input type="text" id="prod-barcode" placeholder="Barkod" />
+            <input type="number" id="prod-stock" placeholder="Sasia në stok" />
+            <input type="file" id="prod-image" accept="image/*" capture="environment" />
+          </div>
+        </div>
+        <button id="add-product-btn"><i class="fas fa-upload"></i> Ruaj Produktin</button>
+      </div>
+
+      <!-- Pikat e shitjes (POS) për të gjithë punëtorët -->
+      <div class="row">
+        <!-- Kolona e majte: Scanner & Produktet -->
+        <div class="col">
+          <div class="card">
+            <h3><i class="fas fa-barcode"></i> Scan Barkod / Shto Produkt</h3>
+            <input type="text" id="barcode-input" placeholder="Skano ose shkruaj barkodin" autofocus />
+            <div id="product-list" style="max-height: 400px; overflow-y: auto;">
+              <!-- Produktet do te futen ketu nga Firestore -->
+            </div>
+          </div>
+        </div>
+        <!-- Kolona e djathte: Shporta -->
+        <div class="col">
+          <div class="card">
+            <h3><i class="fas fa-shopping-cart"></i> Shporta</h3>
+            <div id="cart-items"></div>
+            <div class="total-row" id="cart-total">Totali: 0.00 €</div>
+            <label>Zbritje në total (€):</label>
+            <input type="number" id="global-discount" step="0.01" value="0" placeholder="Zbritje" />
+            <button id="checkout-btn" style="background: #27ae60; width:100%;"><i class="fas fa-receipt"></i> Përfundo Shitjen & Printo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Raportet (Admin ose punëtorët per shift) -->
+      <div class="row">
+        <div class="col">
+          <div class="card">
+            <h3><i class="fas fa-chart-line"></i> Raporti Ditor</h3>
+            <div id="daily-summary"></div>
+            <button id="refresh-daily"> Rifresko shitjet e sotme</button>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h3><i class="fas fa-calendar-alt"></i> Raporti Mujor</h3>
+            <input type="month" id="month-picker" />
+            <button id="load-monthly">Shfaq</button>
+            <div id="monthly-summary"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shift sidebar (djathtas) per te treguar shitjet nga puntori -->
+    <div id="shift-sidebar" class="hidden">
+      <h4><i class="fas fa-user-tie"></i> <span id="shift-user"></span></h4>
+      <p>Produktet e shitura gjatë ndërrimit:</p>
+      <ul id="shift-products-list"></ul>
+      <hr>
+      <p><strong>Totali i shitur: <span id="shift-total">0.00</span> €</strong></p>
+      <button id="close-shift-sidebar">× Mbyll</button>
+    </div>
+
+    <!-- Seksion i fshehur per printim fature -->
+    <div id="receipt-print-area" class="print-section"></div>
+  </div>
+
+  <script>
+    // ----------------------------------------------------------------
+    //  🔥 FIREBASE KONFIGURIMI – ZËVENDËSO ME TË DHËNAT E JETA!
+    // ----------------------------------------------------------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyDummy123456789",
+      authDomain: "shop-demo.firebaseapp.com",
+      projectId: "shop-demo",
+      storageBucket: "shop-demo.appspot.com",
+      messagingSenderId: "1234567890",
+      appId: "1:1234567890:web:abcdef"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // ----------------------------------------------------------------
+    //  ✉️ EMAILJS – ZËVENDËSO ME TË DHËNAT E JETA!
+    // ----------------------------------------------------------------
+    emailjs.init("YOUR_PUBLIC_KEY"); // Psh: user_ABC123
+
+    // ----------------------------------------------------------------
+    //  GLOBAL VARIABLA & STATE
+    // ----------------------------------------------------------------
+    let currentUser = null;      // { role, name }
+    let cart = [];             // array { id, name, price, quantity, discount, barcode, image? }
+    let currentShiftSales = []; // shitjet e puntorit aktual (per ne sidebar)
+    let products = [];         // cache nga Firestore
+
+    // ----------------------------------------------------------------
+    //  DOM REFERENCAT
+    // ----------------------------------------------------------------
+    const loginSection = document.getElementById('login-section');
+    const mainApp = document.getElementById('main-app');
+    const adminPanel = document.getElementById('admin-panel');
+    const welcomeUser = document.getElementById('welcome-user');
+    const userRoleBadge = document.getElementById('user-role-badge');
+    const barcodeInput = document.getElementById('barcode-input');
+    const productListDiv = document.getElementById('product-list');
+    const cartItemsDiv = document.getElementById('cart-items');
+    const cartTotalSpan = document.getElementById('cart-total');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const endShiftBtn = document.getElementById('end-shift-btn');
+    const shiftSidebar = document.getElementById('shift-sidebar');
+    const shiftProductsList = document.getElementById('shift-products-list');
+    const shiftTotalSpan = document.getElementById('shift-total');
+    const shiftUserSpan = document.getElementById('shift-user');
+    const closeSidebar = document.getElementById('close-shift-sidebar');
+    const globalDiscountInput = document.getElementById('global-discount');
+    const dailySummaryDiv = document.getElementById('daily-summary');
+    const monthlySummaryDiv = document.getElementById('monthly-summary');
+
+    // ----------------------------------------------------------------
+    //  LOGIN / LOGOUT
+    // ----------------------------------------------------------------
+    document.getElementById('login-btn').addEventListener('click', () => {
+      const role = document.getElementById('user-role').value;
+      let name = '';
+      if (role === 'worker1') { name = 'Punëtori 1'; }
+      else if (role === 'worker2') { name = 'Punëtori 2'; }
+      else { name = 'Admin'; }
+
+      currentUser = { role, name };
+      welcomeUser.innerText = `Mirë se vini, ${name}`;
+      userRoleBadge.innerText = role === 'admin' ? 'ADMIN' : (role === 'worker1' ? 'Punëtori 1' : 'Punëtori 2');
+      
+      // Ndrysho dukshmërinë
+      loginSection.classList.add('hidden');
+      mainApp.classList.remove('hidden');
+      
+      // Admin panel vetem per admin
+      if (role === 'admin') {
+        adminPanel.classList.remove('hidden');
+      } else {
+        adminPanel.classList.add('hidden');
+      }
+
+      // Fillo listen e produkteve dhe shporten bosh
+      loadProducts();
+      cart = [];
+      renderCart();
+      currentShiftSales = []; // reset shitjet per shift
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      currentUser = null;
+      mainApp.classList.add('hidden');
+      loginSection.classList.remove('hidden');
+      cart = [];
+      shiftSidebar.classList.add('hidden');
+    });
+
+    // ----------------------------------------------------------------
+    //  LOAD PRODUCTS FROM FIRESTORE
+    // ----------------------------------------------------------------
+    async function loadProducts() {
+      const snapshot = await db.collection('products').get();
+      products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      renderProductGrid();
+    }
+
+    function renderProductGrid() {
+      if (!productListDiv) return;
+      let html = '<div class="product-grid">';
+      products.forEach(prod => {
+        html += `<div class="product-card" onclick="addToCartFromBarcode('${prod.barcode}')">
+                    <img src="${prod.imageUrl || 'https://via.placeholder.com/150'}" alt="${prod.name}">
+                    <strong>${prod.name}</strong><br>
+                    <span>${prod.price.toFixed(2)} €</span><br>
+                    <small>Stok: ${prod.stock} | Barkod: ${prod.barcode}</small>
+                  </div>`;
+      });
+      html += '</div>';
+      productListDiv.innerHTML = html;
+    }
+
+    // Shto produkt ne shporte me ane te barkodit
+    window.addToCartFromBarcode = async function(barcode) {
+      if (!barcode) return;
+      const product = products.find(p => p.barcode === barcode);
+      if (!product) { alert('Produkti nuk u gjet!'); return; }
+      if (product.stock <= 0) { alert('Nuk ka stok!'); return; }
+
+      const existing = cart.find(item => item.id === product.id);
+      if (existing) {
+        if (existing.quantity + 1 > product.stock) { alert('Sasia e kerkimit tejkalon stokun!'); return; }
+        existing.quantity += 1;
+      } else {
+        cart.push({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          quantity: 1,
+          discount: 0,
+          barcode: product.barcode,
+          imageUrl: product.imageUrl
+        });
+      }
+      renderCart();
+      barcodeInput.value = ''; // pastro
+      barcodeInput.focus();
+    };
+
+    // Event per skanim barkodi (input enter)
+    barcodeInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        window.addToCartFromBarcode(barcodeInput.value.trim());
+      }
+    });
+
+    // ----------------------------------------------------------------
+    //  RENDER SHPORTA
+    // ----------------------------------------------------------------
+    function renderCart() {
+      let html = '';
+      let subtotal = 0;
+      cart.forEach((item, index) => {
+        const itemTotal = (item.price * item.quantity) - item.discount;
+        subtotal += itemTotal;
+        html += `<div class="cart-item">
+                    <div>
+                      <strong>${item.name}</strong> x${item.quantity} <br>
+                      <small>Çmimi: ${item.price.toFixed(2)} €</small><br>
+                      <label>Zbritje (€):</label>
+                      <input type="number" min="0" step="0.01" value="${item.discount}" 
+                             onchange="updateItemDiscount(${index}, this.value)" style="width:80px;">
+                    </div>
+                    <div style="text-align:right;">
+                      <span>${itemTotal.toFixed(2)} €</span><br>
+                      <button onclick="removeFromCart(${index})" style="background:#c0392b;">&times;</button>
+                    </div>
+                  </div>`;
+      });
+      cartItemsDiv.innerHTML = html || '<p>Shporta është bosh.</p>';
+      
+      const globalDisc = parseFloat(globalDiscountInput.value) || 0;
+      const total = Math.max(0, subtotal - globalDisc);
+      cartTotalSpan.innerText = `Totali: ${total.toFixed(2)} €`;
+    }
+
+    window.updateItemDiscount = function(index, val) {
+      cart[index].discount = parseFloat(val) || 0;
+      renderCart();
+    };
+
+    window.removeFromCart = function(index) {
+      cart.splice(index, 1);
+      renderCart();
+    };
+
+    // ----------------------------------------------------------------
+    //  CHECKOUT – Shitja
+    // ----------------------------------------------------------------
+    checkoutBtn.addEventListener('click', async () => {
+      if (!currentUser) return alert('Kyçu së pari!');
+      if (cart.length === 0) return alert('Shporta bosh!');
+      
+      // Llogarit totalet
+      let subtotal = 0;
+      cart.forEach(item => {
+        subtotal += (item.price * item.quantity) - item.discount;
+      });
+      const globalDisc = parseFloat(globalDiscountInput.value) || 0;
+      const grandTotal = Math.max(0, subtotal - globalDisc);
+
+      // Krijo faturen
+      const saleItems = cart.map(item => ({
+        productId: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        discount: item.discount,
+        total: (item.price * item.quantity) - item.discount
+      }));
+
+      const sale = {
+        items: saleItems,
+        subtotal,
+        globalDiscount: globalDisc,
+        grandTotal,
+        employee: currentUser.name,
+        employeeRole: currentUser.role,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        date: new Date().toISOString().split('T')[0] // YYYY-MM-DD
+      };
+
+      try {
+        // 1. Ruaje shitjen ne Firestore
+        const saleRef = await db.collection('sales').add(sale);
+        
+        // 2. Ul stokun per cdo produkt
+        for (let item of cart) {
+          const productRef = db.collection('products').doc(item.id);
+          await productRef.update({
+            stock: firebase.firestore.FieldValue.increment(-item.quantity)
+          });
+        }
+
+        // 3. Regjistro shitjen per shift (per sidebar)
+        currentShiftSales.push(sale);
+        
+        // 4. Dërgo njoftim me email (EmailJS)
+        sendEmailNotification(sale);
+
+        // 5. Printo faturën fiskale
+        printReceipt(sale, cart);
+
+        // 6. Pastro shporten dhe rifresko produktet
+        cart = [];
+        globalDiscountInput.value = 0;
+        renderCart();
+        loadProducts(); // rifresko stokun ne UI
+        
+        alert('Shitja u regjistrua!');
+      } catch (error) {
+        console.error('Gabim gjatë shitjes:', error);
+        alert('Problem me ruajtjen e shitjes.');
+      }
+    });
+
+    // 📧 Dërgo email nëpërmjet EmailJS
+    function sendEmailNotification(sale) {
+      const templateParams = {
+        to_email: 'dyqani@example.com', // Ndrysho me emailin tend
+        employee: sale.employee,
+        total: sale.grandTotal.toFixed(2),
+        date: new Date().toLocaleString(),
+        items: sale.items.map(i => `${i.name} x${i.quantity} = ${i.total.toFixed(2)}€`).join('\n')
+      };
+      emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', templateParams)
+        .then(() => console.log('Email sent'))
+        .catch(err => console.error('Email error:', err));
+    }
+
+    // 🧾 Printo kupon fiskal
+    function printReceipt(sale, cartItems) {
+      const printArea = document.getElementById('receipt-print-area');
+      let itemsHtml = '';
+      cartItems.forEach(item => {
+        itemsHtml += `<tr>
+                        <td>${item.name}</td>
+                        <td>${item.quantity}</td>
+                        <td>${item.price.toFixed(2)}€</td>
+                        <td>${item.discount.toFixed(2)}€</td>
+                        <td>${((item.price * item.quantity) - item.discount).toFixed(2)}€</td>
+                      </tr>`;
+      });
+      const html = `
+        <div style="font-family: monospace; padding: 20px; max-width: 300px;">
+          <h2 style="text-align:center;">FATURE</h2>
+          <hr>
+          <p>Data: ${new Date().toLocaleString()}</p>
+          <p>Puntori: ${sale.employee}</p>
+          <hr>
+          <table style="width:100%;">
+            <thead><tr><th>Produkti</th><th>Sasia</th><th>Çmimi</th><th>Zbritje</th><th>Total</th></tr></thead>
+            <tbody>${itemsHtml}</tbody>
+          </table>
+          <hr>
+          <p>Subtotali: ${sale.subtotal.toFixed(2)}€</p>
+          <p>Zbritje globale: ${sale.globalDiscount.toFixed(2)}€</p>
+          <h3>TOTALI: ${sale.grandTotal.toFixed(2)}€</h3>
+          <hr>
+          <p style="text-align:center;">Faleminderit!</p>
+        </div>
+      `;
+      printArea.innerHTML = html;
+      window.print();
+    }
+
+    // ----------------------------------------------------------------
+    //  PËRFUNDO NDËRRIMIN – shfaq shitjet e puntorit ne sidebar
+    // ----------------------------------------------------------------
+    endShiftBtn.addEventListener('click', function() {
+      if (!currentUser || currentUser.role === 'admin') {
+        alert('Vetëm punëtorët mund të përfundojnë ndërrimin!');
+        return;
+      }
+      // Mbledh shitjet e puntorit nga Firestore (ose nga currentShiftSales)
+      db.collection('sales')
+        .where('employee', '==', currentUser.name)
+        .where('date', '==', new Date().toISOString().split('T')[0])
+        .get()
+        .then(snapshot => {
+          let total = 0;
+          let listHtml = '';
+          snapshot.forEach(doc => {
+            const sale = doc.data();
+            sale.items.forEach(item => {
+              listHtml += `<li>${item.name} x${item.quantity} - ${item.total.toFixed(2)}€ (zbritje: ${item.discount}€)</li>`;
+              total += item.total;
+            });
+          });
+          shiftProductsList.innerHTML = listHtml || '<li>Asnjë shitje sot</li>';
+          shiftTotalSpan.innerText = total.toFixed(2);
+          shiftUserSpan.innerText = currentUser.name;
+          shiftSidebar.classList.remove('hidden');
+        });
+    });
+
+    closeSidebar.addEventListener('click', () => {
+      shiftSidebar.classList.add('hidden');
+    });
+
+    // ----------------------------------------------------------------
+    //  ADMIN: SHTIMI I PRODUKTEVE ME FOTO
+    // ----------------------------------------------------------------
+    document.getElementById('add-product-btn').addEventListener('click', async function() {
+      if (!currentUser || currentUser.role !== 'admin') { alert('Vetëm admin!'); return; }
+      const name = document.getElementById('prod-name').value.trim();
+      const category = document.getElementById('prod-category').value;
+      const price = parseFloat(document.getElementById('prod-price').value);
+      const barcode = document.getElementById('prod-barcode').value.trim();
+      const stock = parseInt(document.getElementById('prod-stock').value);
+      const fileInput = document.getElementById('prod-image');
+      
+      if (!name || !price || !barcode || !stock) { alert('Ploteso te gjitha fushat!'); return; }
+
+      // Ngarko foton ne Firebase Storage
+      if (fileInput.files.length === 0) { alert('Zgjidh nje foto!'); return; }
+      const file = fileInput.files[0];
+      const storageRef = storage.ref(`products/${barcode}_${Date.now()}`);
+      const uploadTask = await storageRef.put(file);
+      const imageUrl = await uploadTask.ref.getDownloadURL();
+
+      // Ruaj produktin ne Firestore
+      await db.collection('products').add({
+        name, category, price, barcode, stock, imageUrl
+      });
+      alert('Produkti u shtua!');
+      loadProducts(); // rifresko listen
+      // Pastro formen
+      document.getElementById('prod-name').value = '';
+      document.getElementById('prod-price').value = '';
+      document.getElementById('prod-barcode').value = '';
+      document.getElementById('prod-stock').value = '';
+      document.getElementById('prod-image').value = '';
+    });
+
+    // ----------------------------------------------------------------
+    //  RAPORTI DITOR (automatikisht ne oren 23:59)
+    // ----------------------------------------------------------------
+    async function generateDailySummary(dateStr = null) {
+      const targetDate = dateStr || new Date().toISOString().split('T')[0];
+      const snapshot = await db.collection('sales').where('date', '==', targetDate).get();
+      let total = 0, count = 0;
+      snapshot.forEach(doc => {
+        total += doc.data().grandTotal;
+        count++;
+      });
+      dailySummaryDiv.innerHTML = `<p>Data: ${targetDate} | Shitje gjithsej: ${count} | Total: ${total.toFixed(2)} €</p>`;
+      return { total, count };
+    }
+
+    // Kontrollo ore 23:59 çdo minutë
+    setInterval(() => {
+      const now = new Date();
+      if (now.getHours() === 23 && now.getMinutes() === 59) {
+        generateDailySummary();
+        // mund te dergosh edhe email
+      }
+    }, 60000);
+
+    document.getElementById('refresh-daily').addEventListener('click', () => generateDailySummary());
+
+    // ----------------------------------------------------------------
+    //  RAPORTI MUJOR
+    // ----------------------------------------------------------------
+    document.getElementById('load-monthly').addEventListener('click', async () => {
+      const monthValue = document.getElementById('month-picker').value; // YYYY-MM
+      if (!monthValue) return;
+      const [year, month] = monthValue.split('-');
+      const startDate = `${year}-${month}-01`;
+      const endDate = `${year}-${month}-31`; // thjesht, do funksionoje per gjithe muajt
+      
+      const snapshot = await db.collection('sales')
+        .where('date', '>=', startDate)
+        .where('date', '<=', endDate)
+        .get();
+      
+      let total = 0, count = 0;
+      snapshot.forEach(doc => total += doc.data().grandTotal, count++);
+      monthlySummaryDiv.innerHTML = `<p>Muaji: ${monthValue} | Shitje: ${count} | Total: ${total.toFixed(2)} €</p>`;
+    });
+
+    // ----------------------------------------------------------------
+    //  LOAD PRODUKTET NE FILLIM (edhe nese ska login, per cache)
+    // ----------------------------------------------------------------
+    window.onload = () => {
+      loadProducts();
+      generateDailySummary(); // per diten e sotme
+    };
+  </script>
+</body>
+</html>
